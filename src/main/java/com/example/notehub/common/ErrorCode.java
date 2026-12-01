@@ -1,0 +1,74 @@
+package com.example.notehub.common;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 业务错误码枚举
+ *
+ * <p>统一管理项目中所有业务错误码和提示信息，避免把错误文案散落在各个 Service 里。
+ * 前端可以通过 code 字段做判断，message 字段直接展示给用户。</p>
+ *
+ * <p>每个错误码都带一个对应的 HTTP 状态码（httpStatus）：
+ * 业务码给前端做精确分支判断，HTTP 状态码让浏览器、网关、监控工具也能识别错误类别，
+ * 两者各司其职。例如"用户名已存在"业务码是 1001，HTTP 状态是 409 Conflict。</p>
+ */
+public enum ErrorCode {
+
+    /**
+     * 成功
+     */
+    SUCCESS(200, "成功", HttpStatus.OK),
+
+    /**
+     * 参数错误
+     */
+    PARAM_ERROR(400, "参数错误", HttpStatus.BAD_REQUEST),
+
+    /**
+     * 用户名已存在（业务错误码从 1001 开始编号，与 HTTP 状态码区分开）
+     */
+    USERNAME_ALREADY_EXISTS(1001, "用户名已存在", HttpStatus.CONFLICT),
+
+    /**
+     * 用户不存在
+     */
+    USER_NOT_FOUND(1002, "用户不存在", HttpStatus.NOT_FOUND),
+
+    /**
+     * 服务器内部错误
+     */
+    SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);
+
+    /**
+     * 错误码数字
+     */
+    private final int code;
+
+    /**
+     * 错误提示信息
+     */
+    private final String message;
+
+    /**
+     * 对应的 HTTP 状态码
+     */
+    private final HttpStatus httpStatus;
+
+    ErrorCode(int code, String message, HttpStatus httpStatus) {
+        this.code = code;
+        this.message = message;
+        this.httpStatus = httpStatus;
+    }
+
+    public int getCode() {
+        return code;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public HttpStatus getHttpStatus() {
+        return httpStatus;
+    }
+}

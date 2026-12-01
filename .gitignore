@@ -35,3 +35,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 敏感本地配置（绝不提交）###
+.env
+.env.*
+application-local.properties
+application-secret.properties
