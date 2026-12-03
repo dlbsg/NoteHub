@@ -133,8 +133,10 @@ NoteHub
     |   |
     |   |-- resources
     |       |-- application.properties
-    |       |-- db
-    |           |-- migration
+    |
+    |-- docs
+    |   |-- sql
+    |       |-- （数据库变更 SQL 脚本）
     |
     |-- test
         |-- java
@@ -289,40 +291,39 @@ private Long id;
 
 Service 层可以提前检查重复数据，但数据库唯一约束才是最终保障。
 
-## 4.6 数据库迁移规范
+## 4.6 数据库变更规范
 
-数据库结构变更统一使用 Flyway 迁移脚本管理。
+数据库变更采用**手动 SQL + Navicat + Git 管理**，不使用 Flyway 和 Liquibase。
 
-迁移脚本目录：
+SQL 脚本目录：
 
 ```text
-src/main/resources/db/migration
+docs/sql
 ```
 
-迁移脚本命名示例：
+脚本命名示例：
 
 ```text
-V1__init_schema.sql
-V2__add_user_status.sql
-V3__create_knowledge_tables.sql
+init_roles.sql
+add_user_status.sql
+create_knowledge_tables.sql
 ```
 
 开发规范：
 
-1. 新环境的数据库结构统一通过 Flyway 迁移脚本创建。
-2. 已存在的数据库需要先检查现有表结构，再制定基线迁移方案。
-3. 不允许未经用户确认直接执行数据库迁移。
-4. 每次数据库结构变更前，先提供 SQL 和影响说明。
-5. 禁止未经确认删除表、清空表或删除业务数据。
-6. 不允许直接修改已经执行过的 Flyway 迁移脚本，应新增迁移版本。
-7. 迁移前应考虑现有数据兼容性。
+1. 先读取现有数据库结构，再进行开发。
+2. 新增或修改表结构时，先生成 SQL 文件，说明变更原因和影响，等待用户确认后再执行。
+3. 不允许擅自重建数据库。
+4. 不允许擅自删除现有表或数据。
+5. 不允许为了方便开发而清空数据库。
+6. 涉及 DROP、TRUNCATE、批量 DELETE、重要数据修改等操作，必须先征求用户确认。
+7. 变更前应考虑现有数据兼容性。
 8. 不能假设数据库结构与实体类完全一致，必须实际检查。
+9. SQL 脚本纳入 Git 版本管理，作为数据库结构的唯一版本记录。
 
 特别注意：
 
-当前数据库已经通过 Navicat 创建了部分表。
-
-在引入 Flyway 时，必须先检查当前数据库结构，制定合适的基线迁移方案，不得直接初始化并执行可能与现有表冲突的迁移脚本。
+当前数据库已经通过 Navicat 创建了全部 8 张表。后续所有表结构变更都必须先产出 SQL 文件并经用户确认后再执行。
 
 ---
 
@@ -711,18 +712,11 @@ implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 - WebSecurityConfigurerAdapter
 - antMatchers
 
-## 11.3 Flyway
+## 11.3 数据库变更管理
 
-Boot 4 项目使用 Flyway 时，应核对并配置适配的依赖：
+本项目数据库变更采用手动 SQL + Navicat + Git 管理，不使用 Flyway 和 Liquibase。
 
-```groovy
-implementation 'org.springframework.boot:spring-boot-starter-flyway'
-implementation 'org.flywaydb:flyway-database-postgresql'
-```
-
-不能假设单独引入 flyway-core 就一定能完成 Spring Boot 自动配置。
-
-实际实施时，应先检查项目依赖和官方兼容性说明。
+SQL 脚本统一放在 `docs/sql` 目录，纳入 Git 版本管理。每次变更前先产出 SQL 文件并说明影响，经用户确认后再执行。
 
 ## 11.4 MyBatis-Plus 分页
 
@@ -791,7 +785,7 @@ Spring Boot 4 使用 Jackson 3 相关 API 时，需要注意包名变化。
 - 统一响应 Result\<T>。
 - 全局异常处理。
 - 业务异常和错误码。
-- Flyway 数据库迁移。
+- 数据库变更管理（手动 SQL + Navicat + Git）。
 - 配置文件外置。
 - 多环境配置管理。
 
@@ -804,7 +798,7 @@ Spring Boot 4 使用 Jackson 3 相关 API 时，需要注意包名变化。
 - 统一响应。
 - 全局异常处理。
 - 业务异常和错误码。
-- 数据库迁移管理。
+- 数据库变更管理。
 - 环境配置管理。
 
 ### 第二阶段：用户认证与授权

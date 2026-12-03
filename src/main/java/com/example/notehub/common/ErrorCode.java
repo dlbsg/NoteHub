@@ -35,6 +35,26 @@ public enum ErrorCode {
     USER_NOT_FOUND(1002, "用户不存在", HttpStatus.NOT_FOUND),
 
     /**
+     * 用户名或密码错误
+     */
+    LOGIN_FAILED(1003, "用户名或密码错误", HttpStatus.UNAUTHORIZED),
+
+    /**
+     * 未登录或登录已过期
+     */
+    UNAUTHORIZED(1004, "未登录或登录已过期", HttpStatus.UNAUTHORIZED),
+
+    /**
+     * 无权限访问
+     */
+    FORBIDDEN(1005, "无权限访问", HttpStatus.FORBIDDEN),
+
+    /**
+     * 原密码错误
+     */
+    OLD_PASSWORD_INCORRECT(1006, "原密码错误", HttpStatus.BAD_REQUEST),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);

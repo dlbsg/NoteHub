@@ -2,6 +2,7 @@ package com.example.notehub.common;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -59,6 +60,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(ErrorCode.PARAM_ERROR.getHttpStatus())
                 .body(result);
+    }
+
+    /**
+     * 方法级权限不足（@PreAuthorize 校验失败时抛出）。
+     *
+     * <p>注意：@PreAuthorize 是在 Controller 方法调用前由 AOP 拦截抛出的异常，
+     * 不会经过 Spring Security 的 AccessDeniedHandler，而是直接冒泡到 Controller 层，
+     * 因此必须在这里单独处理，否则会被兜底成 500。</p>
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException e) {
+        log.warn("权限不足：{}", e.getMessage());
+        return ResponseEntity
+                .status(ErrorCode.FORBIDDEN.getHttpStatus())
+                .body(Result.fail(ErrorCode.FORBIDDEN));
     }
 
     /**
