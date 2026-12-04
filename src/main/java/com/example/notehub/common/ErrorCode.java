@@ -65,6 +65,36 @@ public enum ErrorCode {
     KNOWLEDGE_BASE_FORBIDDEN(1102, "无权访问该知识库", HttpStatus.FORBIDDEN),
 
     /**
+     * 文档不存在
+     */
+    DOCUMENT_NOT_FOUND(1201, "文档不存在", HttpStatus.NOT_FOUND),
+
+    /**
+     * 无权访问该文档（不属于当前用户）
+     */
+    DOCUMENT_FORBIDDEN(1202, "无权访问该文档", HttpStatus.FORBIDDEN),
+
+    /**
+     * 上传文件为空
+     */
+    FILE_EMPTY(1301, "上传文件不能为空", HttpStatus.BAD_REQUEST),
+
+    /**
+     * 文件类型不支持
+     */
+    FILE_TYPE_NOT_SUPPORTED(1302, "不支持的文件类型", HttpStatus.BAD_REQUEST),
+
+    /**
+     * 文件过大
+     */
+    FILE_TOO_LARGE(1303, "文件大小超出限制", HttpStatus.BAD_REQUEST),
+
+    /**
+     * 文件保存失败
+     */
+    FILE_STORE_FAILED(1304, "文件保存失败", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);

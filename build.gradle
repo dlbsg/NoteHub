@@ -35,6 +35,13 @@ dependencies {
     // 参数校验
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
+    // 文档解析：Apache POI 解析 Word(docx) / Excel(xlsx)
+    implementation 'org.apache.poi:poi:5.2.5'
+    implementation 'org.apache.poi:poi-ooxml:5.2.5'
+
+    // 文档解析：Apache PDFBox 解析 PDF
+    implementation 'org.apache.pdfbox:pdfbox:3.0.3'
+
     // PostgreSQL 数据库驱动
     runtimeOnly 'org.postgresql:postgresql'
 
