@@ -55,6 +55,16 @@ public enum ErrorCode {
     OLD_PASSWORD_INCORRECT(1006, "原密码错误", HttpStatus.BAD_REQUEST),
 
     /**
+     * 知识库不存在
+     */
+    KNOWLEDGE_BASE_NOT_FOUND(1101, "知识库不存在", HttpStatus.NOT_FOUND),
+
+    /**
+     * 无权访问该知识库（不属于当前用户）
+     */
+    KNOWLEDGE_BASE_FORBIDDEN(1102, "无权访问该知识库", HttpStatus.FORBIDDEN),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);
