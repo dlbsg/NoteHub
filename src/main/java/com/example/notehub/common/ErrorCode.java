@@ -95,6 +95,16 @@ public enum ErrorCode {
     FILE_STORE_FAILED(1304, "文件保存失败", HttpStatus.INTERNAL_SERVER_ERROR),
 
     /**
+     * 向量化服务未配置（缺少 API Key）
+     */
+    EMBEDDING_NOT_CONFIGURED(1401, "向量化服务未配置", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /**
+     * 向量化调用失败
+     */
+    EMBEDDING_FAILED(1402, "向量化失败", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);

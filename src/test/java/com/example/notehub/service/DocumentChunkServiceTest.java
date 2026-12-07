@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DocumentChunkServiceTest {
 
-    private final DocumentChunkService service = new DocumentChunkService(null, null);
+    private final DocumentChunkService service = new DocumentChunkService(null, null, null);
 
     /**
      * 短文本：整篇不足一个切片大小，应切成一个切片

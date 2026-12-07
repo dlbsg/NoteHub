@@ -10,15 +10,18 @@ import com.example.notehub.mapper.KnowledgeBaseMapper;
 import com.example.notehub.mapper.KnowledgeDocumentMapper;
 import com.example.notehub.mapper.SysUserMapper;
 import com.example.notehub.security.JwtUtil;
+import com.example.notehub.service.EmbeddingService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
@@ -67,6 +70,13 @@ class DocumentControllerTest {
     @Autowired
     private DocumentChunkMapper documentChunkMapper;
 
+    /**
+     * mock 掉向量化服务：测试环境无智谱 API Key，避免真实网络调用。
+     * 让向量化立即返回固定长度的向量，上传/切片流程可正常走完。
+     */
+    @MockitoBean
+    private EmbeddingService embeddingService;
+
     @Autowired
     private JwtUtil jwtUtil;
 
@@ -97,6 +107,19 @@ class DocumentControllerTest {
         kb.setDeleted(0);
         knowledgeBaseMapper.insert(kb);
         knowledgeBaseId = kb.getId();
+
+        // mock 向量化：返回固定 1024 维向量，避免真实调用智谱 API
+        Mockito.when(embeddingService.embed(Mockito.anyString()))
+                .thenReturn(new float[1024]);
+        Mockito.when(embeddingService.embedBatch(Mockito.anyList()))
+                .thenAnswer(inv -> {
+                    List<?> texts = inv.getArgument(0);
+                    List<float[]> vectors = new java.util.ArrayList<>();
+                    for (int i = 0; i < texts.size(); i++) {
+                        vectors.add(new float[1024]);
+                    }
+                    return vectors;
+                });
     }
 
     @AfterEach

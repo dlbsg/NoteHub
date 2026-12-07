@@ -42,8 +42,8 @@ dependencies {
     // 文档解析：Apache PDFBox 解析 PDF
     implementation 'org.apache.pdfbox:pdfbox:3.0.3'
 
-    // PostgreSQL 数据库驱动
-    runtimeOnly 'org.postgresql:postgresql'
+    // PostgreSQL 数据库驱动（编译期可见：VectorTypeHandler 直接使用 PGobject）
+    implementation 'org.postgresql:postgresql'
 
     // MyBatis-Plus（适配 Spring Boot 4）
     implementation 'com.baomidou:mybatis-plus-spring-boot4-starter:3.5.18'

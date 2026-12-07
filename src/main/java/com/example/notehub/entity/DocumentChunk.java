@@ -1,8 +1,10 @@
 package com.example.notehub.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.example.notehub.common.VectorTypeHandler;
 import lombok.Data;
 
 import java.time.OffsetDateTime;
@@ -52,14 +54,26 @@ public class DocumentChunk {
     private Integer tokenCount;
 
     /**
-     * 切片向量（阶段五填充）
+     * 切片向量（float[]，对应 pgvector 的 vector 类型）。
+     *
+     * <p>阶段五向量化后填充，维度由 notehub.embedding.dimensions 决定（默认 1024）。
+     * 通过 {@link VectorTypeHandler} 完成 float[] 与 vector 类型之间的转换。</p>
      */
-    private String embedding;
+    @TableField(typeHandler = VectorTypeHandler.class)
+    private float[] embedding;
 
     /**
      * 扩展元数据（jsonb）
      */
     private String metadata;
+
+    /**
+     * 检索时的相似度得分（非表字段，仅用于语义检索结果回传）。
+     *
+     * <p>对应 pgvector 的余弦距离转相似度（1 - distance），由检索 SQL 计算后映射到此字段。</p>
+     */
+    @TableField(exist = false)
+    private Double score;
 
     private OffsetDateTime createdAt;
 }

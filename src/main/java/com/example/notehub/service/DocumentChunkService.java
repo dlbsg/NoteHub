@@ -5,6 +5,8 @@ import com.example.notehub.entity.DocumentChunk;
 import com.example.notehub.entity.KnowledgeDocument;
 import com.example.notehub.mapper.DocumentChunkMapper;
 import com.example.notehub.mapper.KnowledgeDocumentMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -25,6 +27,8 @@ import java.util.List;
 @Service
 public class DocumentChunkService {
 
+    private static final Logger log = LoggerFactory.getLogger(DocumentChunkService.class);
+
     /**
      * 切片大小（字符数）。
      */
@@ -42,18 +46,24 @@ public class DocumentChunkService {
 
     private final DocumentChunkMapper documentChunkMapper;
     private final KnowledgeDocumentMapper knowledgeDocumentMapper;
+    private final EmbeddingService embeddingService;
 
     public DocumentChunkService(DocumentChunkMapper documentChunkMapper,
-                                KnowledgeDocumentMapper knowledgeDocumentMapper) {
+                                KnowledgeDocumentMapper knowledgeDocumentMapper,
+                                EmbeddingService embeddingService) {
         this.documentChunkMapper = documentChunkMapper;
         this.knowledgeDocumentMapper = knowledgeDocumentMapper;
+        this.embeddingService = embeddingService;
     }
 
     /**
-     * 对指定文档执行切片。
+     * 对指定文档执行切片，并对每个切片做向量化。
      *
-     * <p>流程：删除旧切片 → 按策略切分全文 → 批量写入新切片 → 回写 chunk_count。
-     * 文档 content 为空时跳过切片（chunk_count 置 0）。</p>
+     * <p>流程：删除旧切片 → 按策略切分全文 → 批量写入新切片 → 向量化并回写 embedding
+     * → 回写 chunk_count。文档 content 为空时跳过切片（chunk_count 置 0）。</p>
+     *
+     * <p>向量化失败不中断切片：切片文本仍然保留，只是 embedding 暂时为空，
+     * 文档可通过 rechunk 接口重新触发向量化。</p>
      *
      * @param doc 待切片的文档（须含 id、knowledgeBaseId、content）
      */
@@ -73,6 +83,7 @@ public class DocumentChunkService {
 
         // 3. 批量写入
         int index = 0;
+        List<DocumentChunk> created = new ArrayList<>();
         for (String chunk : chunks) {
             DocumentChunk dc = new DocumentChunk();
             dc.setDocumentId(doc.getId());
@@ -82,11 +93,42 @@ public class DocumentChunkService {
             dc.setTokenCount(estimateTokenCount(chunk));
             dc.setCreatedAt(java.time.OffsetDateTime.now());
             documentChunkMapper.insert(dc);
+            created.add(dc);
             index++;
         }
 
-        // 4. 回写切片数量
+        // 4. 向量化并回写 embedding（同步，失败不中断切片）
+        embedAndPersist(created);
+
+        // 5. 回写切片数量
         updateChunkCount(doc.getId(), chunks.size());
+    }
+
+    /**
+     * 对已落库的切片批量向量化，并把向量写回 document_chunk.embedding。
+     *
+     * <p>同步调用智谱接口（按 64 条一批），成功一个写回一个。
+     * 若向量化整体失败，仅记录日志，不抛异常中断上游上传/重解析流程。</p>
+     */
+    private void embedAndPersist(List<DocumentChunk> chunks) {
+        if (chunks.isEmpty()) {
+            return;
+        }
+        try {
+            List<String> texts = new ArrayList<>();
+            for (DocumentChunk c : chunks) {
+                texts.add(c.getContent());
+            }
+            List<float[]> vectors = embeddingService.embedBatch(texts);
+            for (int i = 0; i < chunks.size(); i++) {
+                DocumentChunk c = chunks.get(i);
+                c.setEmbedding(vectors.get(i));
+                documentChunkMapper.updateById(c);
+            }
+        } catch (Exception e) {
+            log.warn("切片向量化失败，切片数={}，原因={}。切片文本已保留，可通过 rechunk 重试。",
+                    chunks.size(), e.getMessage());
+        }
     }
 
     /**
