@@ -9,12 +9,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -25,9 +29,12 @@ import java.util.Map;
  * 接口兼容 OpenAI 协议，请求形如：
  * <pre>{@code
  * POST https://open.bigmodel.cn/api/paas/v4/embeddings
- * Authorization: Bearer <API_KEY>
+ * Authorization: Bearer <TOKEN>
  * {"model":"embedding-3","input":["文本1","文本2"],"dimensions":1024}
  * }</pre>
+ *
+ * <p>鉴权说明：智谱 {@code id.secret} 形式的 API Key 在 v4 接口上不能直接用原始 Key，
+ * 需要用 secret 对 HS256 JWT 签名后作为 Bearer Token；不含点号的 Key 则按原样透传。
  *
  * <p>能力：
  * <ul>
@@ -52,6 +59,11 @@ public class EmbeddingService {
      * 失败重试次数。
      */
     private static final int MAX_RETRY = 3;
+
+    /**
+     * 智谱 JWT 有效期（1 小时）。
+     */
+    private static final long JWT_TTL_MS = 60L * 60L * 1000L;
 
     private final String apiKey;
     private final String model;
@@ -134,7 +146,7 @@ public class EmbeddingService {
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(URI.create(url))
                         .timeout(Duration.ofSeconds(60))
-                        .header("Authorization", "Bearer " + apiKey)
+                        .header("Authorization", "Bearer " + buildAuthToken())
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                         .build();
@@ -162,6 +174,53 @@ public class EmbeddingService {
 
         throw new BusinessException(ErrorCode.EMBEDDING_FAILED,
                 "status=" + lastStatusCode + "，原因=" + lastError);
+    }
+
+    /**
+     * 构造智谱 v4 接口需要的 Bearer Token。
+     *
+     * <p>如果 API Key 是 {@code id.secret} 形式（包含点号），按智谱要求用 secret 作为 HMAC 密钥，
+     * 对 HS256 JWT 签名；如果 Key 本身已是访问令牌（不含点号），则直接原样使用。
+     *
+     * <p>包私有：便于单元测试验证 JWT 结构。
+     */
+    String buildAuthToken() {
+        if (apiKey == null || apiKey.isBlank()) {
+            return "";
+        }
+
+        int dot = apiKey.indexOf('.');
+        if (dot < 0) {
+            return apiKey;
+        }
+
+        String id = apiKey.substring(0, dot);
+        String secret = apiKey.substring(dot + 1);
+        if (id.isBlank() || secret.isBlank()) {
+            return apiKey;
+        }
+
+        long now = System.currentTimeMillis();
+        try {
+            String headerJson = objectMapper.writeValueAsString(
+                    Map.of("alg", "HS256", "sign_type", "SIGN"));
+            String payloadJson = objectMapper.writeValueAsString(
+                    Map.of("api_key", id, "exp", now + JWT_TTL_MS, "timestamp", now));
+
+            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+            String header = encoder.encodeToString(headerJson.getBytes(StandardCharsets.UTF_8));
+            String payload = encoder.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
+            String signingInput = header + "." + payload;
+
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String signature = encoder.encodeToString(
+                    mac.doFinal(signingInput.getBytes(StandardCharsets.UTF_8)));
+
+            return signingInput + "." + signature;
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.EMBEDDING_FAILED, "JWT 签名失败：" + e.getMessage());
+        }
     }
 
     /**
