@@ -125,6 +125,21 @@ public enum ErrorCode {
     CHAT_SESSION_FORBIDDEN(1602, "无权访问该会话", HttpStatus.FORBIDDEN),
 
     /**
+     * 角色不存在
+     */
+    ROLE_NOT_FOUND(1701, "角色不存在", HttpStatus.NOT_FOUND),
+
+    /**
+     * 角色已被使用，不能删除
+     */
+    ROLE_IN_USE(1702, "该角色已分配给用户，不能删除", HttpStatus.BAD_REQUEST),
+
+    /**
+     * 不能删除内置角色
+     */
+    ROLE_BUILTIN(1703, "内置角色不能删除", HttpStatus.BAD_REQUEST),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);

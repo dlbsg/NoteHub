@@ -2,7 +2,9 @@ package com.example.notehub.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.notehub.entity.SysUser;
+import com.example.notehub.entity.SysUserRole;
 import com.example.notehub.mapper.SysUserMapper;
+import com.example.notehub.mapper.SysUserRoleMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,10 +35,19 @@ class AuthControllerTest {
     @Autowired
     private SysUserMapper sysUserMapper;
 
+    @Autowired
+    private SysUserRoleMapper sysUserRoleMapper;
+
     @AfterEach
     void cleanUp() {
         QueryWrapper<SysUser> wrapper = new QueryWrapper<>();
         wrapper.likeRight("username", TEST_PREFIX);
+        // 先删角色关联，再删用户（外键约束）
+        for (SysUser user : sysUserMapper.selectList(wrapper)) {
+            QueryWrapper<SysUserRole> roleWrapper = new QueryWrapper<>();
+            roleWrapper.eq("user_id", user.getId());
+            sysUserRoleMapper.delete(roleWrapper);
+        }
         sysUserMapper.delete(wrapper);
     }
 
@@ -103,6 +114,26 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.data.username").value(username))
                 .andExpect(jsonPath("$.data.nickname").value("注册测试用户"))
                 .andExpect(jsonPath("$..password").doesNotExist());
+    }
+
+    /**
+     * 注册后自动分配 user 角色（可通过登录后的权限验证）
+     */
+    @Test
+    void register_shouldAssignUserRole() throws Exception {
+        String username = TEST_PREFIX + System.currentTimeMillis();
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerJson(username, "test123456")))
+                .andExpect(status().isOk());
+
+        // 查数据库确认已分配角色
+        QueryWrapper<SysUser> userWrapper = new QueryWrapper<>();
+        userWrapper.eq("username", username);
+        SysUser user = sysUserMapper.selectOne(userWrapper);
+        QueryWrapper<SysUserRole> roleWrapper = new QueryWrapper<>();
+        roleWrapper.eq("user_id", user.getId());
+        org.junit.jupiter.api.Assertions.assertEquals(1, sysUserRoleMapper.selectCount(roleWrapper));
     }
 
     /**

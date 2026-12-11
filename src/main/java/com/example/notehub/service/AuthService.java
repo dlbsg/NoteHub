@@ -5,8 +5,12 @@ import com.example.notehub.common.BusinessException;
 import com.example.notehub.common.ErrorCode;
 import com.example.notehub.dto.LoginDTO;
 import com.example.notehub.dto.RegisterDTO;
+import com.example.notehub.entity.SysRole;
 import com.example.notehub.entity.SysUser;
+import com.example.notehub.entity.SysUserRole;
+import com.example.notehub.mapper.SysRoleMapper;
 import com.example.notehub.mapper.SysUserMapper;
+import com.example.notehub.mapper.SysUserRoleMapper;
 import com.example.notehub.security.JwtUtil;
 import com.example.notehub.vo.LoginVO;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,15 +30,21 @@ import java.time.OffsetDateTime;
 public class AuthService {
 
     private final SysUserMapper sysUserMapper;
+    private final SysRoleMapper sysRoleMapper;
+    private final SysUserRoleMapper sysUserRoleMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
 
     public AuthService(SysUserMapper sysUserMapper,
+                       SysRoleMapper sysRoleMapper,
+                       SysUserRoleMapper sysUserRoleMapper,
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager,
                        JwtUtil jwtUtil) {
         this.sysUserMapper = sysUserMapper;
+        this.sysRoleMapper = sysRoleMapper;
+        this.sysUserRoleMapper = sysUserRoleMapper;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
@@ -68,6 +78,30 @@ public class AuthService {
             // 并发兜底：数据库唯一约束拒绝重复用户名
             throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
         }
+
+        // 注册用户自动分配「普通用户」角色，使其获得 ROLE_USER 权限
+        assignDefaultRole(user.getId());
+    }
+
+    /**
+     * 给新注册用户分配默认的 user 角色。
+     *
+     * <p>角色编码 user 在 init_roles.sql 中定义。若角色缺失则抛异常，
+     * 避免静默创建出没有任何角色的用户。</p>
+     */
+    private void assignDefaultRole(Long userId) {
+        QueryWrapper<SysRole> roleWrapper = new QueryWrapper<>();
+        roleWrapper.eq("role_code", "user");
+        SysRole userRole = sysRoleMapper.selectOne(roleWrapper);
+        if (userRole == null) {
+            throw new BusinessException(ErrorCode.ROLE_NOT_FOUND);
+        }
+
+        SysUserRole userRoleRecord = new SysUserRole();
+        userRoleRecord.setUserId(userId);
+        userRoleRecord.setRoleId(userRole.getId());
+        userRoleRecord.setCreatedAt(OffsetDateTime.now());
+        sysUserRoleMapper.insert(userRoleRecord);
     }
 
     /**
