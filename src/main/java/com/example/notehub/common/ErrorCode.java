@@ -105,6 +105,26 @@ public enum ErrorCode {
     EMBEDDING_FAILED(1402, "向量化失败", HttpStatus.INTERNAL_SERVER_ERROR),
 
     /**
+     * 对话大模型未配置（缺少 API Key）
+     */
+    LLM_NOT_CONFIGURED(1501, "对话服务未配置", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /**
+     * 对话大模型调用失败
+     */
+    LLM_FAILED(1502, "对话服务调用失败", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /**
+     * 会话不存在
+     */
+    CHAT_SESSION_NOT_FOUND(1601, "会话不存在", HttpStatus.NOT_FOUND),
+
+    /**
+     * 无权访问该会话（不属于当前用户）
+     */
+    CHAT_SESSION_FORBIDDEN(1602, "无权访问该会话", HttpStatus.FORBIDDEN),
+
+    /**
      * 服务器内部错误
      */
     SYSTEM_ERROR(500, "服务器内部错误", HttpStatus.INTERNAL_SERVER_ERROR);

@@ -2,6 +2,7 @@ package com.example.notehub.service;
 
 import com.example.notehub.common.BusinessException;
 import com.example.notehub.common.ErrorCode;
+import com.example.notehub.common.ZhipuAuthUtil;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -9,16 +10,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -59,11 +56,6 @@ public class EmbeddingService {
      * 失败重试次数。
      */
     private static final int MAX_RETRY = 3;
-
-    /**
-     * 智谱 JWT 有效期（1 小时）。
-     */
-    private static final long JWT_TTL_MS = 60L * 60L * 1000L;
 
     private final String apiKey;
     private final String model;
@@ -185,42 +177,7 @@ public class EmbeddingService {
      * <p>包私有：便于单元测试验证 JWT 结构。
      */
     String buildAuthToken() {
-        if (apiKey == null || apiKey.isBlank()) {
-            return "";
-        }
-
-        int dot = apiKey.indexOf('.');
-        if (dot < 0) {
-            return apiKey;
-        }
-
-        String id = apiKey.substring(0, dot);
-        String secret = apiKey.substring(dot + 1);
-        if (id.isBlank() || secret.isBlank()) {
-            return apiKey;
-        }
-
-        long now = System.currentTimeMillis();
-        try {
-            String headerJson = objectMapper.writeValueAsString(
-                    Map.of("alg", "HS256", "sign_type", "SIGN"));
-            String payloadJson = objectMapper.writeValueAsString(
-                    Map.of("api_key", id, "exp", now + JWT_TTL_MS, "timestamp", now));
-
-            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
-            String header = encoder.encodeToString(headerJson.getBytes(StandardCharsets.UTF_8));
-            String payload = encoder.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
-            String signingInput = header + "." + payload;
-
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            String signature = encoder.encodeToString(
-                    mac.doFinal(signingInput.getBytes(StandardCharsets.UTF_8)));
-
-            return signingInput + "." + signature;
-        } catch (Exception e) {
-            throw new BusinessException(ErrorCode.EMBEDDING_FAILED, "JWT 签名失败：" + e.getMessage());
-        }
+        return ZhipuAuthUtil.buildAuthToken(apiKey, objectMapper);
     }
 
     /**

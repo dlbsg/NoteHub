@@ -41,3 +41,6 @@ out/
 .env.*
 application-local.properties
 application-secret.properties
+
+### 本地文件存储（运行时上传的文件，不提交）###
+uploads/
