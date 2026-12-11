@@ -12,6 +12,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
  * Spring Security 配置类。
@@ -31,11 +32,14 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAuthenticationHandler restAuthenticationHandler;
+    private final CorsConfigurationSource corsConfigurationSource;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
-                          RestAuthenticationHandler restAuthenticationHandler) {
+                          RestAuthenticationHandler restAuthenticationHandler,
+                          CorsConfigurationSource corsConfigurationSource) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.restAuthenticationHandler = restAuthenticationHandler;
+        this.corsConfigurationSource = corsConfigurationSource;
     }
 
     /**
@@ -62,6 +66,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+                // 启用 CORS：使用 CorsConfig 中定义的跨域规则，放行前端开发服务器
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 // 关闭 CSRF：本项目是无状态的 JWT 鉴权，不依赖 Cookie/Session，无需 CSRF 防护
                 .csrf(csrf -> csrf.disable())
                 // 无状态：不创建 HTTP Session，身份完全由 JWT 承载
