@@ -13,6 +13,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -64,7 +65,7 @@ class SearchServiceTest {
         SearchResultVO vo = new SearchResultVO();
         vo.setChunkId(100L);
         vo.setContent("命中片段");
-        when(documentChunkMapper.search(anyString(), anyLong(), isNull(), anyInt()))
+        when(documentChunkMapper.search(anyString(), anyLong(), isNull(), any(), anyInt()))
                 .thenReturn(List.of(vo));
 
         List<SearchResultVO> result = searchService.search("alice", "什么是向量检索", null, 5);
@@ -78,7 +79,7 @@ class SearchServiceTest {
 
         // 验证检索参数：向量转成了 pgvector 文本，用户 ID = 1，Top-K = 5
         ArgumentCaptor<String> vectorCaptor = ArgumentCaptor.forClass(String.class);
-        verify(documentChunkMapper).search(vectorCaptor.capture(), eq(1L), isNull(), eq(5));
+        verify(documentChunkMapper).search(vectorCaptor.capture(), eq(1L), isNull(), any(), eq(5));
         assertEquals("[0.1,0.2,0.3]", vectorCaptor.getValue());
     }
 
@@ -92,11 +93,29 @@ class SearchServiceTest {
         user.setUsername("bob");
         when(sysUserMapper.selectOne(org.mockito.ArgumentMatchers.any())).thenReturn(user);
         when(embeddingService.embed(anyString())).thenReturn(new float[]{0.5f});
-        when(documentChunkMapper.search(anyString(), anyLong(), anyLong(), anyInt()))
+        when(documentChunkMapper.search(anyString(), anyLong(), anyLong(), any(), anyInt()))
                 .thenReturn(List.of());
 
         searchService.search("bob", "查询", 42L, 10);
 
-        verify(documentChunkMapper).search(anyString(), eq(2L), eq(42L), eq(10));
+        verify(documentChunkMapper).search(anyString(), eq(2L), eq(42L), any(), eq(10));
+    }
+
+    /**
+     * 指定相似度阈值：minScore 应原样传递给 Mapper。
+     */
+    @Test
+    void search_withMinScore_shouldPassThreshold() {
+        SysUser user = new SysUser();
+        user.setId(3L);
+        user.setUsername("carol");
+        when(sysUserMapper.selectOne(org.mockito.ArgumentMatchers.any())).thenReturn(user);
+        when(embeddingService.embed(anyString())).thenReturn(new float[]{0.5f});
+        when(documentChunkMapper.search(anyString(), anyLong(), any(), any(), anyInt()))
+                .thenReturn(List.of());
+
+        searchService.search("carol", "查询", null, 5, 0.35);
+
+        verify(documentChunkMapper).search(anyString(), eq(3L), isNull(), eq(0.35), eq(5));
     }
 }

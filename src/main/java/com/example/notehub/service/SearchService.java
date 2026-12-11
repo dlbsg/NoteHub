@@ -7,6 +7,7 @@ import com.example.notehub.entity.SysUser;
 import com.example.notehub.mapper.DocumentChunkMapper;
 import com.example.notehub.mapper.SysUserMapper;
 import com.example.notehub.vo.SearchResultVO;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,6 +25,12 @@ public class SearchService {
     private final SysUserMapper sysUserMapper;
     private final EmbeddingService embeddingService;
 
+    /**
+     * 默认相似度阈值（配置注入）。低于该分数的切片不返回。
+     */
+    @Value("${notehub.search.min-score:0.0}")
+    private double defaultMinScore;
+
     public SearchService(DocumentChunkMapper documentChunkMapper,
                          SysUserMapper sysUserMapper,
                          EmbeddingService embeddingService) {
@@ -33,7 +40,9 @@ public class SearchService {
     }
 
     /**
-     * 执行语义检索。
+     * 执行语义检索，使用配置中的默认相似度阈值。
+     *
+     * <p>保留此重载供内部调用（如 RAG 问答），无需调用方关心阈值。</p>
      *
      * @param username        当前登录用户名（用户隔离）
      * @param query           查询文本
@@ -43,14 +52,30 @@ public class SearchService {
      */
     public List<SearchResultVO> search(String username, String query,
                                        Long knowledgeBaseId, int topK) {
+        return search(username, query, knowledgeBaseId, topK, defaultMinScore);
+    }
+
+    /**
+     * 执行语义检索，可指定相似度阈值。
+     *
+     * @param username        当前登录用户名（用户隔离）
+     * @param query           查询文本
+     * @param knowledgeBaseId 可选知识库 ID，null 表示跨知识库检索
+     * @param topK            返回结果数量
+     * @param minScore        相似度阈值，低于该分数的切片不返回；null 表示不过滤
+     * @return 命中切片列表，按相似度降序
+     */
+    public List<SearchResultVO> search(String username, String query,
+                                       Long knowledgeBaseId, int topK, Double minScore) {
         // 1. 解析用户
         Long userId = resolveUserId(username);
 
         // 2. 向量化查询文本
         float[] queryVector = embeddingService.embed(query);
 
-        // 3. 检索
-        return documentChunkMapper.search(toVectorString(queryVector), userId, knowledgeBaseId, topK);
+        // 3. 检索（带相似度阈值过滤）
+        return documentChunkMapper.search(toVectorString(queryVector), userId,
+                knowledgeBaseId, minScore, topK);
     }
 
     /**

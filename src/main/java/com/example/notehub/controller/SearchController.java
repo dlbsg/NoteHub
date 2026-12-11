@@ -33,15 +33,20 @@ public class SearchController {
     /**
      * 语义检索
      *
-     * @param dto 查询参数（query 必填，knowledgeBaseId/topK 可选）
+     * @param dto 查询参数（query 必填，knowledgeBaseId/topK/minScore 可选）
      * @return 命中切片列表，按相似度降序
      */
     @PostMapping("/search")
     public Result<List<SearchResultVO>> search(@Valid @RequestBody SearchDTO dto) {
         String username = currentUsername();
         int topK = dto.getTopK() == null ? 5 : dto.getTopK();
+        // 未指定阈值时用服务端配置的默认值；指定则用请求值（含显式 0.0）
+        if (dto.getMinScore() == null) {
+            return Result.ok(searchService.search(username, dto.getQuery(),
+                    dto.getKnowledgeBaseId(), topK));
+        }
         return Result.ok(searchService.search(username, dto.getQuery(),
-                dto.getKnowledgeBaseId(), topK));
+                dto.getKnowledgeBaseId(), topK, dto.getMinScore()));
     }
 
     /**
